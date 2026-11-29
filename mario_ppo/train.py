@@ -15,6 +15,7 @@ import time
 from collections import deque
 from datetime import datetime
 from pathlib import Path
+import os
 
 import gymnasium as gym
 import numpy as np
@@ -30,7 +31,14 @@ def _make_vec_env(env_cfg, level, num_envs, seed):
     mode = gym.vector.AutoresetMode.SAME_STEP  # lượt mới bắt đầu ngay trong bước kết thúc; quan sát cuối ở info
     if num_envs == 1:
         return gym.vector.SyncVectorEnv(fns, autoreset_mode=mode)
-    return gym.vector.AsyncVectorEnv(fns, context="forkserver", autoreset_mode=mode)
+    
+    context = "spawn" if os.name == "nt" else "forkserver"
+
+    return gym.vector.AsyncVectorEnv(
+        fns,
+        context=context,
+        autoreset_mode=mode
+    )
 
 
 class _CSV:
