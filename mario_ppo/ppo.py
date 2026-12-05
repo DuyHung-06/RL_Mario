@@ -29,18 +29,17 @@ def compute_gae(rewards, values, terminated, truncated, final_values, last_value
         (sau khi kết thúc hoặc bị cắt, bước kế trong bộ đệm thuộc lượt khác).
       """
     T, N = rewards.shape
-    advantages = torch.zeros(T, N)
+    advantages = torch.zeros(T, N, device=rewards.device, dtype=rewards.dtype)
 
     terminated = terminated.clone()
     truncated = truncated.clone()
     final_values = final_values.clone()
 
-    for n in range(N):
-      if terminated[T-1, n] == 0 and truncated[T-1, n] == 0:
-        truncated[T-1,n] = 1
-        final_values[T-1,n] = last_value[n]
+    mask = (terminated[T - 1] == 0) & (truncated[T - 1] == 0)
+    truncated[T - 1] = torch.where(mask, torch.ones_like(truncated[T - 1]), truncated[T - 1])
+    final_values[T - 1] = torch.where(mask, last_value, final_values[T - 1])
 
-    A_next = torch.zeros(N)
+    A_next = torch.zeros(N, device=rewards.device, dtype=rewards.dtype)
     for t in reversed(range(T)):
       if t == T-1:
         V_next = torch.where(truncated[t] == 1, final_values[t], values[t])
@@ -92,8 +91,8 @@ def approx_kl_and_clipfrac(log_ratio, clip):
     Mục đích: theo dõi chính sách thay đổi bao nhiêu sau mỗi lần cập nhật (approx_kl quá lớn = bước quá dài).
     """
     ratio = torch.exp(log_ratio)
-    approx_kl = float(((ratio-1) - log_ratio).mean())
-    clipfrac = float((torch.abs(ratio - 1) > clip).float().mean())
+    approx_kl = float(((ratio - 1) - log_ratio).mean().item())
+    clipfrac = float((torch.abs(ratio - 1) > clip).float().mean().item())
     return approx_kl, clipfrac
 
 def ppo_loss(new_logp, entropy, values, batch, cfg):
@@ -126,9 +125,9 @@ def ppo_loss(new_logp, entropy, values, batch, cfg):
 
     kl, cf = approx_kl_and_clipfrac(log_ratio, cfg.clip_coef)
     stats = {
-        "policy_loss": float(pl),
-        "value_loss": float(vl),
-        "entropy": float(ent),
+        "policy_loss": float(pl.item()),
+        "value_loss": float(vl.item()),
+        "entropy": float(ent.item()),
         "approx_kl": kl,
         "clipfrac": cf,
     }

@@ -227,3 +227,49 @@ class ScalarizeReward(gym.Wrapper):
 # ---------------------------------------------------------------------------------------------------------
 # Wrapper bổ sung của nhóm (tùy chọn) - thêm ở đây
 # ---------------------------------------------------------------------------------------------------------
+
+
+class StagnationWrapper(gym.Wrapper):
+    """Cắt ngắn lượt và phạt nếu Mario không tiến thêm tối thiểu `min_progress` sau `max_steps` bước liên tiếp."""
+
+    def __init__(self, env, max_steps=180, min_progress=10, penalty=-1.0):
+        super().__init__(env)
+        self.max_steps = int(max_steps)
+        self.min_progress = min_progress
+        self.penalty = float(penalty)
+        self._best_x = None
+        self._no_progress_steps = 0
+
+    def reset(self, **kwargs):
+        obs, info = self.env.reset(**kwargs)
+        self._best_x = info.get("x_pos", None)
+        self._no_progress_steps = 0
+        return obs, info
+
+    def step(self, action):
+        obs, reward, terminated, truncated, info = self.env.step(action)
+        x = info.get("x_pos", None)
+        if x is not None:
+            if self._best_x is None or x >= self._best_x + self.min_progress:
+                self._best_x = x
+                self._no_progress_steps = 0
+            else:
+                self._no_progress_steps += 1
+                if self._no_progress_steps >= self.max_steps and not terminated:
+                    reward = float(reward) + self.penalty
+                    truncated = True
+        return obs, reward, terminated, truncated, info
+
+
+class FlagBonusWrapper(gym.Wrapper):
+    """Cộng thêm phần thưởng khi Mario chạm cờ (info['flag_get'] == True)."""
+
+    def __init__(self, env, bonus=50.0):
+        super().__init__(env)
+        self.bonus = float(bonus)
+
+    def step(self, action):
+        obs, reward, terminated, truncated, info = self.env.step(action)
+        if info.get("flag_get", False):
+            reward = float(reward) + self.bonus
+        return obs, reward, terminated, truncated, info

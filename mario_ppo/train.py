@@ -64,6 +64,8 @@ def _device(name):
     import torch
     if name == "auto":
         return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if str(name).startswith("cuda") and not torch.cuda.is_available():
+        raise RuntimeError("Requested CUDA device but torch.cuda.is_available() is False.")
     return torch.device(name)
 
 
@@ -89,10 +91,21 @@ def train(cfg):
     torch.manual_seed(cfg.seed)
     np.random.seed(cfg.seed)
     device = _device(cfg.device)
+    if device.type == "cuda":
+        props = torch.cuda.get_device_properties(device)
+        vram_gb = props.total_memory / (1024 ** 3)
+        print(f"[device] Using {device} ({props.name}, {vram_gb:.2f} GB VRAM)", flush=True)
+    else:
+        print(f"[device] Using {device}", flush=True)
 
     n_actions = len(ACTION_SETS[cfg.env.actions])
     model = ActorCritic(n_actions, in_channels=cfg.env.frame_stack, **cfg_dict.get("model", {})).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=a.lr, eps=a.adam_eps)
+
+    init_from = cfg.get("init_from", None)
+    if cfg.resume and init_from:
+        raise ValueError("Cannot specify both 'resume' and 'init_from'; choose only one.")
+
     global_step = 0
     if cfg.resume:
         ck = torch.load(cfg.resume, map_location=device, weights_only=False)
@@ -100,6 +113,11 @@ def train(cfg):
         opt.load_state_dict(ck["optimizer"])
         global_step = ck["global_step"]
         print(f"resumed from {cfg.resume} at step {global_step}")
+    elif init_from:
+        ck = torch.load(init_from, map_location=device, weights_only=False)
+        model.load_state_dict(ck["model"])
+        global_step = 0
+        print(f"[init_from] initialized model weights from {init_from} (global_step=0)", flush=True)
 
     progress, evals = _CSV(run / "progress.csv"), _CSV(run / "evals.csv")
     envs = _make_vec_env(env_cfg, cfg.level, a.num_envs, cfg.seed)
@@ -140,7 +158,7 @@ def train(cfg):
             b_final.zero_()
             for t in range(T):
                 action, logp, value = model.act(obs)
-                next_obs, reward, term, trunc, info = envs.step(action.numpy())
+                next_obs, reward, term, trunc, info = envs.step(action.detach().cpu().numpy())
                 b_obs[t], b_act[t], b_logp[t], b_val[t] = obs, action, logp, value
                 b_rew[t] = torch.as_tensor(reward, dtype=torch.float32)
                 b_term[t] = torch.as_tensor(term, dtype=torch.float32)
@@ -161,12 +179,25 @@ def train(cfg):
             _, _, last_value = model.act(obs)
 
             # ---- lợi thế + cập nhật ----
-            adv, ret = compute_gae(b_rew, b_val, b_term, b_trunc, b_final, last_value, a.gamma, a.gae_lambda)
+            adv, ret = compute_gae(
+                b_rew.to(device),
+                b_val.to(device),
+                b_term.to(device),
+                b_trunc.to(device),
+                b_final.to(device),
+                last_value.to(device),
+                a.gamma,
+                a.gae_lambda,
+            )
             model.train()
-            batch = {"obs": b_obs.reshape(T * N, *obs_shape), "actions": b_act.reshape(-1),
-                     "old_logp": b_logp.reshape(-1), "old_values": b_val.reshape(-1),
-                     "advantages": adv.reshape(-1), "returns": ret.reshape(-1)}
-            batch = {k: v.to(device) for k, v in batch.items()}
+            batch = {
+                "obs": b_obs.reshape(T * N, *obs_shape).to(device),
+                "actions": b_act.reshape(-1).to(device),
+                "old_logp": b_logp.reshape(-1).to(device),
+                "old_values": b_val.reshape(-1).to(device),
+                "advantages": adv.reshape(-1),
+                "returns": ret.reshape(-1),
+            }
             stats = ppo_update(model, opt, batch, a)
 
             # ---- ghi nhật ký ----
