@@ -1,0 +1,42 @@
+level: 1-1
+seed: 1
+device: auto
+run_dir: runs\smoke\base\base\seed1
+resume: null
+torch_threads: 2
+checkpoint_every: 500000
+eval_episodes: 5
+eval_max_steps: 3000
+video: false
+env:
+  actions: simple
+  frame_skip: 4
+  frame_stack: 4
+  size: 84
+  weights:
+  - 1.0
+  - 1.0
+  - 2.0
+  - 0.05
+  - 0.05
+  noop_max: 30
+  normalize_reward: true
+model: {}
+algo:
+  num_envs: 16
+  num_steps: 256
+  num_minibatches: 8
+  update_epochs: 4
+  total_steps: 100000
+  lr: 0.00025
+  anneal_lr: true
+  adam_eps: 1.0e-05
+  gamma: 0.9
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  clip_vloss: false
+  norm_adv: true
+  ent_coef: 0.01
+  vf_coef: 0.25
+  max_grad_norm: 0.5
+  target_kl: null
