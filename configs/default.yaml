@@ -4,6 +4,7 @@ seed: 1
 device: auto            # auto | cpu | cuda
 run_dir: null           # mặc định runs/<level>/<thời điểm>
 resume: null            # checkpoint .pt để chạy tiếp (trọng số + optimizer + số bước)
+init_from: null         # checkpoint .pt để học chuyển giao (chỉ nạp trọng số mạng, reset optimizer và bước về 0)
 torch_threads: 2        # số luồng CPU của torch trong tiến trình huấn luyện
 checkpoint_every: 500_000
 eval_episodes: 5        # lượt đánh giá ở mỗi checkpoint (0 = tắt)
@@ -19,6 +20,10 @@ env:
   weights: [1.0, 1.0, 2.0, 0.05, 0.05]
   noop_max: 30          # 0..30 bước NOOP ngẫu nhiên đầu mỗi lượt khi huấn luyện
   normalize_reward: true
+  stagnation_steps: 0           # > 0: cắt lượt nếu không tiến sau N bước (chỉ khi train)
+  stagnation_min_progress: 10   # khoảng cách x_pos tối thiểu để tính là có tiến
+  stagnation_penalty: -1.0      # phạt cộng thêm khi bị cắt do đứng yên
+  flag_bonus: 0.0               # != 0: thưởng thêm khi chạm cờ (chỉ khi train)
 
 model: {}               # tham số thêm cho ActorCritic(...) nếu nhóm cần
 
