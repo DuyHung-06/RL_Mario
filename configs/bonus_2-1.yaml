@@ -1,0 +1,47 @@
+# Cấu hình tái lập Màn thưởng 2-1 (Transfer Learning từ checkpoint 1-1 step_001003520.pt)
+level: "2-1"
+seed: 1
+device: cuda
+run_dir: runs/bonus/2-1_transfer_s2
+resume: null
+init_from: runs/tuning/base/base/seed1/checkpoints/step_001003520.pt
+torch_threads: 2
+checkpoint_every: 250000
+eval_episodes: 5
+eval_max_steps: 3000
+video: true
+
+env:
+  actions: simple
+  frame_skip: 4
+  frame_stack: 4
+  size: 84
+  # [x_pos, time, death, coin, enemy]
+  weights: [1.0, 1.0, 2.0, 0.05, 0.05]
+  noop_max: 30
+  normalize_reward: true
+  stagnation_steps: 180
+  stagnation_min_progress: 10
+  stagnation_penalty: -1.0
+  flag_bonus: 50.0
+
+model: {}
+
+algo:
+  num_envs: 16
+  num_steps: 256
+  num_minibatches: 8
+  update_epochs: 4
+  total_steps: 6000000
+  lr: 0.0002
+  anneal_lr: true
+  adam_eps: 1.0e-05
+  gamma: 0.9
+  gae_lambda: 0.95
+  clip_coef: 0.2
+  clip_vloss: false
+  norm_adv: true
+  ent_coef: 0.005
+  vf_coef: 0.25
+  max_grad_norm: 0.5
+  target_kl: null
