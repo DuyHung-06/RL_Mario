@@ -23,6 +23,8 @@ dist/
 htmlcov/
 
 # Training runs, checkpoints, and generated media (from mario_ppo.train / evaluate)
+*.pt
+*.mp4
 
 
 # IDE & OS files
