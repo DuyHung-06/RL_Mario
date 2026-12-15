@@ -24,7 +24,16 @@ htmlcov/
 
 # Training runs, checkpoints, and generated media (from mario_ppo.train / evaluate)
 *.pt
+*.pth
 *.mp4
+wandb/
+runs/smoke/
+
+# Local audit drafts, plotting scratch, and submission archives
+REPORT_AUDIT_*.md
+FINAL_REPORT_REVIEW.md
+report_assets/
+*.zip
 
 
 # IDE & OS files
